@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>貸款月付金試算工具｜Loan Payment Calculator</title>
+<meta name="description" content="專業版貸款月付金試算工具：輸入貸款金額、年利率、期數（月），立即取得月付金、總還款金額與總利息，並用圖表視覺化利率與期數對還款壓力的影響。">
+<style>
+  :root{
+    --bg:#0e1116;
+    --card:#151a22;
+    --muted:#a6b0c3;
+    --text:#e8eefc;
+    --brand:#4da3ff;
+    --brand-2:#8bd0ff;
+    --accent:#21d4a3;
+    --danger:#ff6b6b;
+    --grid:#202736;
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background: radial-gradient(1200px 600px at 70% -20%,rgba(77,163,255,.15),transparent) , var(--bg);
+    color:var(--text); font:16px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,"Noto Sans TC","PingFang TC",Helvetica,Arial;
+  }
+  header{
+    max-width:1200px; margin:32px auto 16px; padding:0 20px;
+  }
+  .brand{
+    display:flex; align-items:center; gap:12px;
+  }
+  .logo{
+    width:38px; height:38px; border-radius:10px;
+    background: conic-gradient(from 210deg at 50% 50%, var(--brand), var(--brand-2), var(--accent), var(--brand));
+    box-shadow: 0 8px 18px rgba(77,163,255,.35);
+  }
+  h1{font-size:clamp(22px,3vw,28px); margin:0}
+  .sub{color:var(--muted); margin-top:6px; font-size:14px}
+
+  .container{
+    max-width:1200px; margin:12px auto 60px; padding:0 20px;
+    display:grid; grid-template-columns: 1.1fr 1fr; gap:20px;
+  }
+  @media (max-width:1000px){ .container{grid-template-columns:1fr} }
+
+  .card{
+    background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01)) , var(--card);
+    border:1px solid #1f2633; border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .card .hd{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 18px; border-bottom:1px solid #1f2633; color:var(--muted); font-size:14px;
+  }
+  .card .bd{ padding:18px; }
+
+  /* form */
+  .grid{
+    display:grid; grid-template-columns: repeat(12,1fr); gap:14px;
+  }
+  .col-12{grid-column:span 12}
+  .col-6{grid-column:span 6}
+  .col-4{grid-column:span 4}
+  @media (max-width:640px){ .col-6,.col-4{grid-column:span 12} }
+
+  label{display:block; font-weight:600; margin:4px 0 8px;}
+  .field{
+    position:relative;
+  }
+  .field input{
+    width:100%; appearance:textfield;
+    padding:14px 14px 14px 44px; border-radius:12px;
+    border:1px solid #2a3345; background:#0f141c; color:var(--text);
+    outline:none; transition:.2s border, .2s box-shadow;
+    font-size:16px;
+  }
+  .field input:focus{ border-color:var(--brand); box-shadow:0 0 0 4px rgba(77,163,255,.1) }
+  .prefix{
+    position:absolute; left:12px; top:50%; transform:translateY(-50%);
+    color:#7f8aa3; font-weight:700; font-size:14px;
+  }
+  .suffix{
+    position:absolute; right:12px; top:50%; transform:translateY(-50%);
+    color:#7f8aa3; font-weight:600; font-size:14px;
+  }
+  .err{ color:var(--danger); font-size:12px; margin-top:6px; min-height:16px; }
+
+  .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:6px }
+  button{
+    border:0; border-radius:12px; padding:12px 16px; font-weight:700; cursor:pointer;
+    background:linear-gradient(180deg,var(--brand),#2f7bd6); color:#08111e;
+    box-shadow:0 10px 20px rgba(77,163,255,.25); transition:.2s transform, .2s opacity;
+  }
+  button.secondary{
+    background:#1d2636; color:#e3eaf8; border:1px solid #2a3345; box-shadow:none;
+  }
+  button:hover{ transform: translateY(-1px) }
+  button:disabled{opacity:.6; cursor:not-allowed}
+
+  /* KPIs */
+  .kpis{ display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin-top:6px }
+  @media (max-width:640px){ .kpis{ grid-template-columns: 1fr } }
+  .kpi{
+    padding:14px; border:1px solid #1f2633; border-radius:14px;
+    background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0));
+  }
+  .kpi .label{ color:var(--muted); font-size:12px; }
+  .kpi .val{ font-size: clamp(20px, 3vw, 28px); font-weight:800; margin-top:6px }
+  .kpi .hint{ color:var(--muted); font-size:12px; margin-top:4px }
+
+  /* charts */
+  .charts{
+    display:grid; grid-template-columns: 1fr; gap:16px;
+  }
+  .chartBox{
+    background:#0f141c; border:1px solid #1f2633; border-radius:14px; padding:10px 12px 16px;
+  }
+  .chartBox .title{ font-weight:700; color:#cdd6e9; margin:4px 4px 8px; font-size:14px }
+  canvas{ width:100%; height:260px; display:block}
+
+  /* table */
+  table{
+    width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; border-radius:12px; border:1px solid #1f2633;
+  }
+  thead th{ text-align:left; font-size:12px; color:#93a0ba; background:#111722; padding:10px 12px; border-bottom:1px solid #1f2633 }
+  tbody td{ padding:10px 12px; border-bottom:1px solid #1f2633; }
+  tbody tr:hover{ background:#0f141c }
+  .num{text-align:right; font-variant-numeric: tabular-nums;}
+  .muted{color:var(--muted)}
+
+  footer{ max-width:1200px; margin:20px auto 40px; padding:0 20px; color:#8ea2c9; font-size:12px; text-align:center }
+  footer a{ color:#b9d7ff; text-decoration:none }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>貸款月付金試算工具</h1>
+        <div class="sub">輸入金額 / 年利率 / 期數（月） → 即時計算月付金、總還款與總利息，並視覺化利率與期數帶來的壓力變化。</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Left: Form + KPIs + Charts -->
+    <section class="card">
+      <div class="hd">輸入條件與結果</div>
+      <div class="bd">
+        <form id="calcForm" novalidate>
+          <div class="grid">
+            <div class="col-12 col-6">
+              <label for="amount">貸款金額</label>
+              <div class="field">
+                <span class="prefix">NT$</span>
+                <input id="amount" name="amount" inputmode="decimal" pattern="[0-9,\.]*" placeholder="1,000,000"
+                  autocomplete="off" required aria-describedby="err-amount" value="1,000,000" />
+              </div>
+              <div id="err-amount" class="err" aria-live="polite"></div>
+            </div>
+
+            <div class="col-12 col-4">
+              <label for="rate">年利率</label>
+              <div class="field">
+                <input id="rate" name="rate" inputmode="decimal" pattern="[0-9\.]*" placeholder="2.5"
+                  autocomplete="off" required aria-describedby="err-rate" value="2.5" />
+                <span class="suffix">%</span>
+              </div>
+              <div id="err-rate" class="err" aria-live="polite"></div>
+            </div>
+
+            <div class="col-12 col-4">
+              <label for="months">期數（月）</label>
+              <div class="field">
+                <input id="months" name="months" inputmode="numeric" pattern="[0-9]*" placeholder="60"
+                  autocomplete="off" required aria-describedby="err-months" value="60" />
+                <span class="suffix">月</span>
+              </div>
+              <div id="err-months" class="err" aria-live="polite"></div>
+            </div>
+
+            <div class="col-12 actions">
+              <button type="submit" id="calcBtn" aria-label="執行計算">計算</button>
+              <button type="button" class="secondary" id="resetBtn" aria-label="重設表單">重設</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="kpis" role="region" aria-label="計算結果">
+          <div class="kpi">
+            <div class="label">每月應付金額</div>
+            <div class="val" id="kpi-monthly">—</div>
+            <div class="hint" id="kpi-monthly-hint">已含本息；預設四捨五入到整數</div>
+          </div>
+          <div class="kpi">
+            <div class="label">總還款金額</div>
+            <div class="val" id="kpi-total">—</div>
+            <div class="hint muted">= 月付金 × 期數</div>
+          </div>
+          <div class="kpi">
+            <div class="label">總利息支出</div>
+            <div class="val" id="kpi-interest">—</div>
+            <div class="hint muted">= 總還款 − 本金</div>
+          </div>
+        </div>
+
+        <div class="charts" style="margin-top:14px">
+          <div class="chartBox">
+            <div class="title">利率升降對月付影響（固定本金、固定期數）</div>
+            <canvas id="rateChart" width="900" height="300" aria-label="利率敏感度折線圖" role="img"></canvas>
+          </div>
+          <div class="chartBox">
+            <div class="title">不同期數下的月付壓力比較（固定本金、固定利率）</div>
+            <canvas id="termChart" width="900" height="300" aria-label="期數比較長條圖" role="img"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Table (term breakdown suggestions) -->
+    <aside class="card">
+      <div class="hd">期數比較（表格）</div>
+      <div class="bd">
+        <table aria-describedby="tableDesc">
+          <caption id="tableDesc" class="muted" style="caption-side:bottom;padding:8px 0">
+            固定本金與當前年利率，比較常見期數的月付、總還款與總利息。
+          </caption>
+          <thead>
+            <tr>
+              <th>期數（月）</th>
+              <th class="num">每月應付</th>
+              <th class="num">總還款</th>
+              <th class="num">總利息</th>
+            </tr>
+          </thead>
+          <tbody id="termTbody">
+            <!-- rows injected -->
+          </tbody>
+        </table>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div>計算公式：月付金 = 本金 × [月利率 × (1 + 月利率)<sup>期數</sup>] ÷ [(1 + 月利率)<sup>期數</sup> − 1]；月利率 = 年利率 ÷ 12。</div>
+  </footer>
+
+<script>
+(function(){
+  // ===== Utilities =====
+  const $ = (sel, el=document) => el.querySelector(sel);
+  const fmtCurrency = (n, keep2=false) => {
+    if (!Number.isFinite(n)) return '—';
+    const opts = keep2 ? {minimumFractionDigits:2, maximumFractionDigits:2} : {maximumFractionDigits:0};
+    return 'NT$ ' + n.toLocaleString('zh-Hant-TW', opts);
+  };
+  const parseAmount = (str) => Number(String(str).replace(/[,\s]/g,'')) || 0;
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+  // Core formula: amortized payment; handle 0% APR edge case
+  function monthlyPayment(principal, annualRatePct, months){
+    const n = months;
+    const r = (annualRatePct/100) / 12; // monthly
+    if (n <= 0) return NaN;
+    if (r === 0) return principal / n;
+    const f = Math.pow(1+r, n);
+    return principal * (r * f) / (f - 1);
+  }
+
+  // ===== DOM refs =====
+  const amountEl = $('#amount');
+  const rateEl = $('#rate');
+  const monthsEl = $('#months');
+  const calcBtn = $('#calcBtn');
+  const resetBtn = $('#resetBtn');
+
+  const errAmount = $('#err-amount');
+  const errRate = $('#err-rate');
+  const errMonths = $('#err-months');
+
+  const kMonthly = $('#kpi-monthly');
+  const kTotal = $('#kpi-total');
+  const kInterest = $('#kpi-interest');
+
+  const rateChart = $('#rateChart');
+  const termChart = $('#termChart');
+  const termTbody = $('#termTbody');
+
+  // ===== Validation =====
+  function validate(){
+    let ok = true;
+
+    // amount
+    const amt = parseAmount(amountEl.value);
+    if (amt <= 0){
+      errAmount.textContent = '請輸入大於 0 的貸款金額';
+      ok = false;
+    } else {
+      errAmount.textContent = '';
+      // Normalize display with thousands separators
+      amountEl.value = amt.toLocaleString('zh-Hant-TW');
+    }
+
+    // rate
+    const rate = Number(rateEl.value);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 99){
+      errRate.textContent = '年利率需為 0–99 的數字（可含小數）';
+      ok = false;
+    } else {
+      errRate.textContent = '';
+    }
+
+    // months
+    const months = Number(monthsEl.value);
+    if (!Number.isInteger(months) || months <= 0 || months > 360*2){
+      errMonths.textContent = '期數需為 1–720 的整數（月）';
+      ok = false;
+    } else {
+      errMonths.textContent = '';
+    }
+
+    calcBtn.disabled = !ok;
+    return ok;
+  }
+
+  // Prevent non-numeric chars (soft)
+  [amountEl, rateEl, monthsEl].forEach(input=>{
+    input.addEventListener('input', ()=> {
+      // allow digits, dot, comma
+      if (input === monthsEl) input.value = input.value.replace(/[^\d]/g,'');
+      if (input === rateEl)   input.value = input.value.replace(/[^0-9.]/g,'').replace(/(\..*?)\..*/,'$1');
+      if (input === amountEl) input.value = input.value.replace(/[^\d,\.]/g,'');
+      validate();
+      computeAndRender(); // live update
+    });
+  });
+
+  // ===== Compute & Render =====
+  function compute(){
+    const principal = parseAmount(amountEl.value);
+    const rate = Number(rateEl.value);
+    const months = Number(monthsEl.value);
+
+    const pay = monthlyPayment(principal, rate, months);
+    const payRounded = Math.round(pay); // default KPI shows integer
+    const total = pay * months;
+    const interest = total - principal;
+
+    return { principal, rate, months, pay, payRounded, total, interest };
+  }
+
+  function renderKPIs(m){
+    kMonthly.textContent = fmtCurrency(m.payRounded, false);
+    kTotal.textContent   = fmtCurrency(m.total, false);
+    kInterest.textContent= fmtCurrency(m.interest, false);
+    $('#kpi-monthly-hint').textContent = `月利率 ${(m.rate/12).toFixed(4)}%｜若需小數：${fmtCurrency(m.pay, true)}`;
+  }
+
+  // Minimal chart engine (no external deps)
+  function drawAxes(ctx, w, h, pad){
+    // grid
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--grid');
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const rows = 5, cols = 10;
+    for (let i=0;i<=rows;i++){
+      const y = pad + (h-pad*2)*i/rows;
+      ctx.moveTo(pad,y); ctx.lineTo(w-pad,y);
+    }
+    for (let j=0;j<=cols;j++){
+      const x = pad + (w-pad*2)*j/cols;
+      ctx.moveTo(x,pad); ctx.lineTo(x,h-pad);
+    }
+    ctx.stroke();
+
+    // axes
+    ctx.strokeStyle = '#49536a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(pad,h-pad); ctx.lineTo(w-pad,h-pad);
+    ctx.moveTo(pad,h-pad); ctx.lineTo(pad,pad);
+    ctx.stroke();
+  }
+
+  function drawLineChart(canvas, labels, values){
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height, pad = 48;
+    ctx.clearRect(0,0,w,h);
+    drawAxes(ctx, w, h, pad);
+
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const yMin = 0; // start at 0 for payment
+    const yMax = max * 1.1;
+
+    // ticks + labels
+    ctx.fillStyle = '#93a0ba';
+    ctx.font = '12px ui-sans-serif';
+    const yTicks = 5;
+    for(let i=0;i<=yTicks;i++){
+      const t = yMin + (yMax-yMin)*i/yTicks;
+      const y = h - pad - (h-2*pad)*(t-yMin)/(yMax-yMin);
+      ctx.fillText(formatShortCurrency(t), 8, y+4);
+    }
+    // x labels
+    labels.forEach((lb, i)=>{
+      const x = pad + (w-2*pad)*i/(labels.length-1);
+      ctx.fillText(lb, x-10, h-pad+16);
+    });
+
+    // line
+    ctx.beginPath();
+    values.forEach((v,i)=>{
+      const x = pad + (w-2*pad)*i/(values.length-1);
+      const y = h - pad - (h-2*pad)*(v-yMin)/(yMax-yMin);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--brand');
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // points
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+    values.forEach((v,i)=>{
+      const x = pad + (w-2*pad)*i/(values.length-1);
+      const y = h - pad - (h-2*pad)*(v-yMin)/(yMax-yMin);
+      ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+    });
+  }
+
+  function drawBarChart(canvas, labels, values){
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height, pad = 48;
+    ctx.clearRect(0,0,w,h);
+    drawAxes(ctx, w, h, pad);
+
+    const max = Math.max(...values);
+    const yMax = max * 1.15;
+
+    // y ticks
+    ctx.fillStyle = '#93a0ba';
+    ctx.font = '12px ui-sans-serif';
+    const yTicks = 5;
+    for(let i=0;i<=yTicks;i++){
+      const t = (yMax)*i/yTicks;
+      const y = h - pad - (h-2*pad)*(t)/(yMax);
+      ctx.fillText(formatShortCurrency(t), 8, y+4);
+    }
+
+    // bars
+    const bw = (w-2*pad)/values.length * .6;
+    values.forEach((v,i)=>{
+      const xCenter = pad + (w-2*pad)*(i+.5)/values.length;
+      const x = xCenter - bw/2;
+      const y = h - pad - (h-2*pad)*(v)/(yMax);
+      const barH = h - pad - y;
+      const grad = ctx.createLinearGradient(0,y,0,y+barH);
+      grad.addColorStop(0, getComputedStyle(document.documentElement).getPropertyValue('--brand'));
+      grad.addColorStop(1, '#2b4a7a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, bw, barH);
+
+      // x label
+      ctx.fillStyle = '#93a0ba';
+      ctx.textAlign = 'center';
+      ctx.fillText(labels[i], xCenter, h-pad+16);
+      ctx.textAlign = 'start';
+    });
+  }
+
+  const shortUnits = ['','K','M','B','T'];
+  function formatShortCurrency(n){
+    if (!Number.isFinite(n)) return '';
+    let sign = n < 0 ? '-' : '';
+    n = Math.abs(n);
+    let unit = 0;
+    while (n >= 1000 && unit < shortUnits.length-1){ n/=1000; unit++; }
+    return sign + (unit===0 ? Math.round(n).toString() : n.toFixed(1)) + shortUnits[unit];
+  }
+
+  // Create arrays for charts
+  function buildRateSeries(baseRate, principal, months){
+    // from baseRate - 1.0% to baseRate + 3.0% step 0.5%
+    const labels = [], values = [];
+    const start = baseRate - 1.0, end = baseRate + 3.0, step = 0.5;
+    for(let r = start; r <= end + 1e-9; r += step){
+      const rr = clamp(+r.toFixed(2), 0, 99);
+      labels.push(rr.toFixed(1) + '%');
+      values.push( monthlyPayment(principal, rr, months) );
+    }
+    return {labels, values};
+  }
+
+  function buildTermSeries(rate, principal){
+    const terms = [12, 24, 36, 60, 120, 180, 240, 360];
+    const labels = terms.map(t=>t.toString());
+    const values = terms.map(t => monthlyPayment(principal, rate, t));
+    return {labels, values, terms};
+  }
+
+  function renderTermTable(principal, rate){
+    const {terms} = buildTermSeries(rate, principal);
+    const frag = document.createDocumentFragment();
+    termTbody.innerHTML = '';
+    terms.forEach(t=>{
+      const pay = monthlyPayment(principal, rate, t);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${t}</td>
+        <td class="num">${fmtCurrency(pay)}</td>
+        <td class="num">${fmtCurrency(pay*t)}</td>
+        <td class="num">${fmtCurrency(pay*t - principal)}</td>
+      `;
+      frag.appendChild(tr);
+    });
+    termTbody.appendChild(frag);
+  }
+
+  function computeAndRender(){
+    if (!validate()) return;
+
+    const m = compute();
+    renderKPIs(m);
+
+    // charts
+    const rSeries = buildRateSeries(m.rate, m.principal, m.months);
+    drawLineChart(rateChart, rSeries.labels, rSeries.values);
+
+    const tSeries = buildTermSeries(m.rate, m.principal);
+    drawBarChart(termChart, tSeries.labels, tSeries.values);
+
+    renderTermTable(m.principal, m.rate);
+  }
+
+  // ===== Events =====
+  $('#calcForm').addEventListener('submit', (e)=>{ e.preventDefault(); computeAndRender(); });
+  resetBtn.addEventListener('click', ()=>{
+    amountEl.value = '1,000,000';
+    rateEl.value = '2.5';
+    monthsEl.value = '60';
+    [errAmount, errRate, errMonths].forEach(el=>el.textContent='');
+    computeAndRender();
+  });
+
+  // Initial
+  computeAndRender();
+
+  // Resize handling (redraw canvases to keep crispness on DPR changes)
+  const resizeObserver = new ResizeObserver(()=>{
+    // scale canvas for DPR
+    [rateChart, termChart].forEach(cv=>{
+      const rect = cv.getBoundingClientRect();
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      cv.width = Math.round(rect.width * dpr);
+      cv.height = Math.round(300 * dpr / 1); // fixed logical height
+      cv.style.height = '300px';
+    });
+    computeAndRender();
+  });
+  resizeObserver.observe($('.charts'));
+
+})();
+</script>
+</body>
+</html>
